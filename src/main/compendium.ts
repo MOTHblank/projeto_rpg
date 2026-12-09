@@ -1,4 +1,4 @@
-import { abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
+import { npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary } from '../shared/ipc';
 
 /**
@@ -15,7 +15,7 @@ export function searchMonsters(creatures: readonly Creature[], query: string, li
   if (q === '') return [];
   return creatures
     .map((c) => ({ c, name: normalize(c.name) }))
-    .filter(({ name }) => name.includes(q))
+    .filter(({ item, name }) => q.startsWith('id:') ? item.id === query.trim().slice(3) : name.includes(q))
     .sort((a, b) => Number(b.name.startsWith(q)) - Number(a.name.startsWith(q)) || a.c.name.localeCompare(b.c.name, 'en'))
     .slice(0, limit)
     .map(({ c }) => ({ id: c.id, name: c.name, size: c.size[0] ?? 'medium', cr: c.cr, xp: c.xp, ...(c.lairXp !== undefined ? { lairXp: c.lairXp } : {}) }));
@@ -33,10 +33,18 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
     .sort((a, b) => Number(b.name.startsWith(q)) - Number(a.name.startsWith(q)) || a.item.name.localeCompare(b.item.name, 'en'))
     .slice(0, limit)
     .map(({ item }): ItemSummary => {
+      const variants = item.kind === 'magic_item' && item.variants.length > 0 ? item.variants.map(v => v.id) : [undefined];
+      const npcCapabilities = variants.flatMap(variantId => {
+        const healing = npcHealingUse(item, variantId) !== undefined;
+        const defense = npcAccessoryDefenses(item, variantId).length > 0;
+        return healing || defense ? [{ ...(variantId === undefined ? {} : { variantId }), healing, defense }] : [];
+      });
+      const npc = npcCapabilities.length ? { npcCapabilities } : {};
       if (item.kind !== 'magic_item') {
         const gear = item.kind === 'gear' ? item : undefined;
         const mount = gear?.mount;
         return {
+          ...npc,
           id: item.id,
           name: item.name,
           kind: item.kind,
@@ -51,6 +59,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
       const rarities = item.rarity ? [item.rarity] : item.variants.map((v) => v.rarity);
       const rarity = [...new Set(rarities)].sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
       return {
+        ...npc,
         id: item.id,
         name: item.name,
         kind: item.kind,
