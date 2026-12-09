@@ -1,5 +1,5 @@
 import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants } from 'rules-engine';
-import type { CharacterSheetView, CreationOptions } from '../shared/ipc';
+import type { CharacterSheetView, CharacterSpellDetails, CreationOptions } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 
 /**
@@ -17,6 +17,7 @@ interface Index {
   names: Map<string, string>;
   /** Texto para ajudar a escolher (talentos, magias, subclasses). */
   details: Map<string, string>;
+  spellDetails: Map<string, CharacterSpellDetails>;
 }
 
 const features = (grants: readonly Grant[]): string[] =>
@@ -50,7 +51,14 @@ function buildIndex(compendium: Compendium): Index {
 
   const details = new Map<string, string>();
   for (const feat of compendium.feats) details.set(`feat:${feat.id}`, [feat.description, ...features(feat.grants)].filter(Boolean).join('\n\n'));
+  const spellDetails = new Map<string, CharacterSpellDetails>();
   for (const spell of compendium.spells) {
+    spellDetails.set(spell.id, {
+      components: [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material !== undefined ? 'M' : ''].filter(Boolean).join(''),
+      school: spell.school,
+      castingTime: spell.castingTime,
+      range: spell.range,
+    });
     const tags = [spell.concentration ? 'concentração' : '', spell.ritual ? 'ritual' : ''].filter(Boolean).join(', ');
     details.set(`spell:${spell.id}`, `${SPELL_LEVEL(spell.level)} · ${spell.school}${tags ? ` (${tags})` : ''}\n${spell.castingTime} · ${spell.range} · ${spell.duration}\n\n${spell.description}`);
   }
@@ -60,7 +68,7 @@ function buildIndex(compendium: Compendium): Index {
     details.set(`creature:${c.id}`, `ND ${crLabel(c.cr)} · CA ${c.ac} · ${c.hp.average} PV · ${speeds.join(', ')}`);
   }
   for (const sub of compendium.subclasses) details.set(`subclass:${sub.id}`, [sub.description, featureNames(sub.levels).join('\n')].filter(Boolean).join('\n\n'));
-  return { names, details };
+  return { names, details, spellDetails };
 }
 
 const indexes = new WeakMap<Compendium, Index>();
@@ -81,6 +89,7 @@ function referencedIds(sheet: DerivedSheet): string[] {
   for (const t of sheet.proficiencies.tools) ids.push(t.id);
   for (const c of sheet.spellcasting.classes) ids.push(c.classId, ...c.cantrips, ...c.spells);
   for (const g of sheet.spellcasting.granted) ids.push(g.spellId);
+  for (const spell of sheet.spellcasting.castable) ids.push(spell.spellId);
   ids.push(...sheet.weaponMasteries, ...sheet.knownForms.map((f) => f.monsterId), sheet.form?.monsterId);
   for (const p of sheet.pending) if (p.options.pick !== 'option') ids.push(...p.candidates);
   return ids.filter((id): id is string => id !== undefined);
@@ -115,7 +124,16 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
       if (text) details[id] = text;
     }
   }
-  return { sheet, names, details };
+  // Inclui as magias conhecidas/concedidas e conjuráveis, não apenas as opções pendentes.
+  const spellDetails: Record<string, CharacterSpellDetails> = {};
+  for (const id of new Set(referencedIds(sheet))) {
+    const metadata = index.spellDetails.get(id);
+    if (!metadata) continue;
+    spellDetails[id] = metadata;
+    const text = index.details.get(`spell:${id}`);
+    if (text !== undefined) details[id] = text;
+  }
+  return { sheet, names, details, spellDetails };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */

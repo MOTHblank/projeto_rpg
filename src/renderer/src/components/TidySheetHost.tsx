@@ -236,10 +236,10 @@ export function TidyCharacterSheetHost({
         );
       },
 
-      castSpellForm: ({ ctx }) => {
+      castSpellForm: ({ ctx, spellId }) => {
         const character = ctx.character as unknown as SessionCharacter;
         const sheet = ctx.sheet as unknown as DerivedSheet;
-        return <CastSpellForm character={character} sheet={sheet} names={ctx.sheetView.names} />;
+        return <CastSpellForm key={spellId ?? 'all'} character={character} sheet={sheet} names={ctx.sheetView.names} {...(spellId === undefined ? {} : { initialSpellId: spellId })} />;
       },
 
       buildPanel: ({ ctx }) => {

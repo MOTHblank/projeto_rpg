@@ -53,11 +53,16 @@ describe('characterSheet', () => {
   });
 
   it('names and describes the candidates of pending choices', () => {
-    const { sheet, names, details } = characterSheet(draft({ steps: [{ kind: 'class_level', classId: 'wizard', selections: [] }] }), compendium);
+    const { sheet, names, details, spellDetails } = characterSheet(draft({ steps: [{ kind: 'class_level', classId: 'wizard', selections: [] }] }), compendium);
     const cantrips = sheet?.pending.find((p) => p.choiceId === 'cantrips');
     expect(cantrips?.candidates).toContain('fire_bolt');
     expect(names['fire_bolt']).toBe('Fire Bolt');
     expect(details['fire_bolt']).toMatch(/^Truque · evocation/);
+    const spell = compendium.spells.find((entry) => entry.id === 'fire_bolt');
+    expect(spellDetails?.['fire_bolt']).toEqual({
+      components: 'VS', school: 'evocation', castingTime: spell?.castingTime, range: spell?.range,
+    });
+    expect(spellDetails?.['dwarf']).toBeUndefined();
   });
 });
 

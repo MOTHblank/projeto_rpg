@@ -179,11 +179,20 @@ export interface ImportedAsset {
  * atributos não foram definidos. `names`: nome no compêndio dos ids que a
  * ficha cita (espécie, classes, magias, ferramentas).
  */
+/** Metadados de apresentação vindos do compêndio, sem regras calculadas na UI. */
+export interface CharacterSpellDetails {
+  components: string;
+  school: string;
+  castingTime: string;
+  range: string;
+}
 export interface CharacterSheetView {
   sheet: DerivedSheet | null;
   names: Record<string, string>;
   /** Texto de apoio dos candidatos de talento, magia e subclasse nas escolhas pendentes, por id. */
   details: Record<string, string>;
+  /** Magias referenciadas pela ficha, indexadas por id. */
+  spellDetails?: Record<string, CharacterSpellDetails>;
 }
 
 /** Primeiros passos da criação: o que cada espécie, antecedente e classe oferece, para escolher. */
