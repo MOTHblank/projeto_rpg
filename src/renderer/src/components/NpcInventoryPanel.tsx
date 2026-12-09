@@ -258,6 +258,8 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
   const [sort, setSort] = useState<'name' | 'quantity'>('name');
   const pending = useRef(false);
   const label = useInventoryLabels([...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])]);
+  const armorEntry = inventory.items.find(entry => entry.instanceId === token.npcInventory?.armorLoadout?.armorId);
+  const shieldEntry = inventory.items.find(entry => entry.instanceId === token.npcInventory?.armorLoadout?.shieldId);
   const rows = inventory.items.filter(entry => label(entry).toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')))
     .sort((a, b) => (sort === 'quantity' ? b.quantity - a.quantity : 0) || label(a).localeCompare(label(b), 'pt-BR') || a.instanceId.localeCompare(b.instanceId));
   const targets = Object.values(view.state.tokens).filter(target => target.id !== token.id && target.mapId === token.mapId && (view.info.role === 'gm' || !target.hidden));
@@ -277,7 +279,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     <section className="stack">
       <h4>Armadura e escudo</h4>
       {token.npcInventory?.armorLoadout ? <>
-        <p>CA calculada pelo equipamento: {label(inventory.items.find(e => e.instanceId === token.npcInventory?.armorLoadout?.armorId) ?? { itemId: 'sem armadura', instanceId: '', quantity: 1, equipped: false, attuned: false })} {token.npcInventory.armorLoadout.shieldId ? '+ escudo selecionado' : '· sem escudo'}.</p>
+        <p>CA calculada pelo equipamento: {armorEntry ? label(armorEntry) : 'Sem armadura'} {shieldEntry ? '+ ' + label(shieldEntry) : '· sem escudo'}.</p>
         <p className="hint">A CA publicada não se soma. Treinamento, deslocamento e mãos livres são adjudicados pelo mestre.</p>
         {editable && view.info.role === 'gm' && <button type="button" disabled={busy} onClick={() => void run({ kind: 'armor.select', loadout: null })}>Restaurar CA do bloco</button>}
       </> : <>
