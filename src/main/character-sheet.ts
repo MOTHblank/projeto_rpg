@@ -1,5 +1,5 @@
 import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants } from 'rules-engine';
-import type { CharacterSheetView, CreationOptions, InventoryItemDetail } from '../shared/ipc';
+import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 
 /**
@@ -122,6 +122,13 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
     ...sheet.spellcasting.granted.map((g) => g.spellId),
     ...sheet.spellcasting.castable.map((s) => s.spellId),
   ]);
+  const spellDetails: Record<string, SpellPresentation> = {};
+  for (const spell of compendium.spells) {
+    if (!spellIds.has(spell.id)) continue;
+    const { level, ritual, concentration, school, castingTime, range } = spell;
+    const components = [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material ? 'M' : ''].filter(Boolean).join(', ');
+    spellDetails[spell.id] = { level, ritual, concentration, school, castingTime, range, components };
+  }
   for (const id of spellIds) {
     const description = index.details.get(`spell:${id}`);
     if (description !== undefined) details[id] ??= description;
@@ -144,7 +151,7 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
       ...(entry.variantId === undefined ? {} : { variantId: entry.variantId }),
     });
   }
-  return { sheet, names, details, ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
+  return { sheet, names, details, ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */

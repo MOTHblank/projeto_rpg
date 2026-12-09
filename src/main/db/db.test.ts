@@ -305,6 +305,7 @@ describe('CampaignDb', () => {
     expect(loaded.characters[HERO]?.concentration).toBeNull();
     expect(loaded.characters[HERO]?.hitDiceSpent).toEqual({});
     expect(loaded.characters[HERO]?.spellSlotsSpent).toEqual({ byLevel: {}, pact: 0 });
+    expect(loaded.characters[HERO]?.wizardPreparation).toBeUndefined();
     expect(loaded.characters[HERO]?.resourcesSpent).toEqual({});
     expect(loaded.tokens[TOKEN]?.hp).toBeNull();
     expect(loaded.tokens[TOKEN]?.characterId).toBeNull();
