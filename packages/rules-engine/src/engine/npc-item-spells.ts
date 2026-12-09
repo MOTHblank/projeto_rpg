@@ -6,7 +6,7 @@ import { spellcastingOf } from './monster-spells';
 
 type CastingItem = MagicItem & { casting: NonNullable<MagicItem['casting']> };
 
-/** Não inferir elegibilidade por classe, variante ou arma base de um bloco. */
+/** Não inferir elegibilidade por classe, variante ou arma base de um bloco. Spellcaster exige Spellcasting publicado. */
 export function npcItemCastingSupported(item: Item): item is CastingItem {
   return item.kind === 'magic_item' && !!item.casting && !item.base && item.variants.length === 0
     && (!item.attunement || (!item.attunement.classes.length && (!item.attunement.by || (item.attunement.spellcaster === true && item.attunement.by === 'by a Spellcaster'))))
