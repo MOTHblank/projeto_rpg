@@ -87,7 +87,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, ta
     {approved && <span className="hint">Defesa adicional autorizada (ativa conforme equipamento/sintonização).</span>}
     {(canUse || (isGm && editable)) && <details onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>Ações do item</summary>
-      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved ? <p className="hint">Sem ação de cura ou defesa adicional suportada.</p> : null}
+      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved ? <p className="hint">Sem ação de item suportada.</p> : null}
       {capability?.weapon && <>
         <p className="hint">Ataque adicional à ficha · alcance {capability.weapon.reach} ft · {proficient ? 'Proficiente' : 'Sem proficiência'}.</p>
         {isGm && editable && <button type="button" disabled={busy} onClick={() => void run({ kind: 'weapon.proficiency', instanceId: entry.instanceId, proficient: !proficient })}>{proficient ? 'Retirar proficiência' : 'Autorizar proficiência'}</button>}
