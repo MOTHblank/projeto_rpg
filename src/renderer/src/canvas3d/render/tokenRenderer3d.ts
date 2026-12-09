@@ -1,4 +1,4 @@
-import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
+﻿import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import type { Point, Token } from '../../../../shared/protocol';
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
@@ -16,14 +16,15 @@ import {
   sampleGroundSurfaceY,
 } from './groundSurface3d';
 import type { CameraViewMode, SceneManager } from './sceneManager';
+import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 import { cameraTargetToWorld2d, pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
 
 /**
- * Renderização e interação de tokens (jogadores e NPCs) no mapa 3D:
+ * RenderizaÃ§Ã£o e interaÃ§Ã£o de tokens (jogadores e NPCs) no mapa 3D:
  * - Modo `top_down`: sprites planos dimensionados pelo tamanho D&D, como no mapa 2D.
- * - Modos `perspective` e `orthographic`: sprites verticais com billboard cilíndrico
+ * - Modos `perspective` e `orthographic`: sprites verticais com billboard cilÃ­ndrico
  *   sobre uma base colorida no terreno.
- * - HUD 2D sincronizada (nome, barra de PV e condições), seleção e arrasto com `token.move`.
+ * - HUD 2D sincronizada (nome, barra de PV e condiÃ§Ãµes), seleÃ§Ã£o e arrasto com `token.move`.
  */
 
 const COLORS = {
@@ -64,32 +65,32 @@ interface Token3dEntry {
   root: Container3D;
   /** Grupo rotacionado em torno de Y conforme `token.rotation`. */
   facingGroup: Container3D;
-  /** Sprite plano no chão (visível no modo `top_down`, idêntico ao 2D). */
+  /** Sprite plano no chÃ£o (visÃ­vel no modo `top_down`, idÃªntico ao 2D). */
   topDownMesh: Mesh3D;
   topDownMat: FlatMaterial;
-  /** Base colorida no chão (visível em `perspective`/`orthographic`). */
+  /** Base colorida no chÃ£o (visÃ­vel em `perspective`/`orthographic`). */
   baseMesh: Mesh3D;
   baseMat: FlatMaterial;
-  /** Sprite vertical com billboard cilíndrico (visível em `perspective`/`orthographic`). */
+  /** Sprite vertical com billboard cilÃ­ndrico (visÃ­vel em `perspective`/`orthographic`). */
   billboardMesh: Mesh3D;
   billboardMat: FlatMaterial;
-  /** Anel dourado de seleção no chão. */
+  /** Anel dourado de seleÃ§Ã£o no chÃ£o. */
   selectRing: Mesh3D;
-  /** Anel verde do combatente da vez no chão. */
+  /** Anel verde do combatente da vez no chÃ£o. */
   turnRing: Mesh3D;
-  /** Retículo vermelho de alvo no chão. */
+  /** RetÃ­culo vermelho de alvo no chÃ£o. */
   targetRing: Mesh3D;
-  /** Textura procedural do medalhão (descartada ao atualizar/destruir). */
+  /** Textura procedural do medalhÃ£o (descartada ao atualizar/destruir). */
   medallionTex: Texture;
   /** Textura da base circular (descartada ao atualizar/destruir). */
   baseTex: Texture;
-  /** HUD 2D projetada na tela (nome, PV, condições, elevação). */
+  /** HUD 2D projetada na tela (nome, PV, condiÃ§Ãµes, elevaÃ§Ã£o). */
   hud: Container;
   nameLabel: Text;
   condLabel: Text;
   elevLabel: Text;
   hpBar: Graphics;
-  /** Posição 3D atual (metros), atualizada ao arrastar. */
+  /** PosiÃ§Ã£o 3D atual (metros), atualizada ao arrastar. */
   worldX: number;
   worldZ: number;
   groundY: number;
@@ -118,7 +119,7 @@ function loadTokenImage(sha256: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** Gera a textura circular do token (medalhão colorido + retrato recortado ou iniciais), com marcas de oculto e morto. */
+/** Gera a textura circular do token (medalhÃ£o colorido + retrato recortado ou iniciais), com marcas de oculto e morto. */
 function createMedallionTexture(name: string, fillCss: string, img: HTMLImageElement | null, flags: { hidden: boolean; dead: boolean }): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = TEX_SIZE;
@@ -187,7 +188,7 @@ function createMedallionTexture(name: string, fillCss: string, img: HTMLImageEle
   return new Texture({ source: new ImageSource({ resource: canvas }) });
 }
 
-/** Gera uma textura circular de anel (para base, seleção, turno ou retículo de alvo). */
+/** Gera uma textura circular de anel (para base, seleÃ§Ã£o, turno ou retÃ­culo de alvo). */
 function createRingTexture(strokeCss: string, fillCss?: string, lineWidth = 14, withFacingArrow = false, withTargetTicks = false): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = TEX_SIZE;
@@ -256,6 +257,16 @@ function drawScreenHealthBar(bar: Graphics, health: Health | null): void {
   }
 }
 
+/** Token artwork is world geometry; interaction rings and the HUD remain ungraded. */
+export function createTokenArtworkMaterial(texture: Texture): FlatMaterial {
+  return new FlatMaterial({
+    baseColorTexture: texture,
+    alphaMode: 'blend',
+    doubleSided: true,
+    extraBits: [visionLighting3dBit],
+  });
+}
+
 export class TokenRenderer3d {
   private readonly tokensRoot: Container3D;
   private readonly hudContainer: Container;
@@ -269,6 +280,7 @@ export class TokenRenderer3d {
   private readonly targetRingTex: Texture;
   private readonly targetRingMat: FlatMaterial;
   private readonly entries = new Map<string, Token3dEntry>();
+  private visionMask: [Texture, number, number, boolean, boolean] | null = null;
   private scatterOffsets = new Map<string, Point>();
   private readonly imageCache = new Map<string, Promise<HTMLImageElement | null>>();
   private readonly eventAbort = new AbortController();
@@ -340,7 +352,7 @@ export class TokenRenderer3d {
     this.attachPointerListeners();
   }
 
-  /** Habilita ou pausa a seleção e o arrasto de tokens (ex.: durante o uso da régua). */
+  /** Habilita ou pausa a seleÃ§Ã£o e o arrasto de tokens (ex.: durante o uso da rÃ©gua). */
   setInteractionEnabled(enabled: boolean): void {
     this.interactionEnabled = enabled;
     if (!enabled && this.drag) {
@@ -348,7 +360,7 @@ export class TokenRenderer3d {
     }
   }
 
-  /** Encerra o estado de arrasto e devolve a câmera. */
+  /** Encerra o estado de arrasto e devolve a cÃ¢mera. */
   private endDragMode(): void {
     this.drag = null;
     this.sceneMgr.orbit.enabled = true;
@@ -405,11 +417,11 @@ export class TokenRenderer3d {
       entry.targetRing.visible = targetedSet.has(token.id);
       entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
 
-      const condText = conditions.join(' · ');
+      const condText = conditions.join(' Â· ');
       entry.condLabel.text = condText;
       entry.condLabel.visible = condText.length > 0;
       if (token.elevation !== 0) {
-        entry.elevLabel.text = token.elevation > 0 ? `↑ ${token.elevation} ft` : `↓ ${Math.abs(token.elevation)} ft`;
+        entry.elevLabel.text = token.elevation > 0 ? `â†‘ ${token.elevation} ft` : `â†“ ${Math.abs(token.elevation)} ft`;
         entry.elevLabel.visible = true;
       } else {
         entry.elevLabel.visible = false;
@@ -450,7 +462,7 @@ export class TokenRenderer3d {
     for (const light of map.lights) {
       if (light.layer !== 'surface') continue;
       const target: LightHudTarget = { kind: 'runtime', id: light.id, mapId: map.id };
-      const glyph = light.kind === 'darkness' ? '🌑' : '💡';
+      const glyph = light.kind === 'darkness' ? 'ðŸŒ‘' : 'ðŸ’¡';
       const color = light.kind === 'darkness' ? '#a855f7' : light.color;
       if (light.attach.kind === 'point') {
         add(target, light.attach.x, light.attach.y, light.elevationFeet, light.enabled, glyph, color);
@@ -462,7 +474,7 @@ export class TokenRenderer3d {
       if (prop.layer !== 'surface') continue;
       const state = map.propLightOverrides[prop.id];
       add({ kind: 'prop', id: prop.id, mapId: map.id }, prop.x, prop.y, prop.elevationFeet,
-        state === undefined, state === 'removed' ? '×' : '🔥', map.propLightSettings?.[prop.id]?.color ?? prop.color);
+        state === undefined, state === 'removed' ? 'Ã—' : 'ðŸ”¥', map.propLightSettings?.[prop.id]?.color ?? prop.color);
     }
   }
 
@@ -486,6 +498,24 @@ export class TokenRenderer3d {
     return pickLightHudMarker(markers, clientX - rect.left, clientY - rect.top);
   }
 
+  setVisionMask(
+    texture: Texture,
+    worldWidthMeters: number,
+    worldLengthMeters: number,
+    enabled: boolean,
+    isGmOverview: boolean,
+  ): void {
+    this.visionMask = [texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview];
+    for (const entry of this.entries.values()) this.applyEntryVisionMask(entry);
+  }
+
+  private applyEntryVisionMask(entry: Token3dEntry): void {
+    const mask = this.visionMask ?? [Texture.WHITE, 1, 1, false, false] as const;
+    for (const material of [entry.topDownMat, entry.baseMat, entry.billboardMat]) {
+      applyVisionMaskToMaterial(material, ...mask);
+    }
+  }
+
   private selectedMovableTokens(): Token[] {
     const out: Token[] = [];
     for (const id of this.sceneState.selectedIds) {
@@ -496,11 +526,11 @@ export class TokenRenderer3d {
   }
 
   private syncKeyboardPanMode(): void {
-    // Quando há ao menos um token selecionado que o usuário pode mover, WASD/Setas movem os tokens em vez do mapa.
+    // Quando hÃ¡ ao menos um token selecionado que o usuÃ¡rio pode mover, WASD/Setas movem os tokens em vez do mapa.
     this.sceneMgr.setKeyboardPanEnabled(this.selectedMovableTokens().length === 0);
   }
 
-  /** Re-calcula a altura de todos os tokens após carregar ou atualizar modelos de piso 3D. */
+  /** Re-calcula a altura de todos os tokens apÃ³s carregar ou atualizar modelos de piso 3D. */
   refreshGroundHeights(): void {
     if (this.destroyed) return;
     for (const entry of this.entries.values()) {
@@ -511,7 +541,7 @@ export class TokenRenderer3d {
     }
   }
 
-  /** O Host recusou o movimento: devolve o token para a posição autoritativa. */
+  /** O Host recusou o movimento: devolve o token para a posiÃ§Ã£o autoritativa. */
   revert(tokenId: string): void {
     const entry = this.entries.get(tokenId);
     const token = this.sceneState.tokens.find((t) => t.id === tokenId);
@@ -521,7 +551,7 @@ export class TokenRenderer3d {
     entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
   }
 
-  /** Atualiza visibilidade por modo de câmera e projeta rótulos/barras de PV na HUD 2D. */
+  /** Atualiza visibilidade por modo de cÃ¢mera e projeta rÃ³tulos/barras de PV na HUD 2D. */
   tick(): void {
     if (this.destroyed) return;
     this.projectLightMarkers();
@@ -558,8 +588,8 @@ export class TokenRenderer3d {
   }
 
   /**
-   * Converte um ponto de viewport (`clientX`, `clientY`) em coordenadas lógicas 2D
-   * do mundo, usando raycast no terreno/superfícies (com fallback no plano `y = 0`).
+   * Converte um ponto de viewport (`clientX`, `clientY`) em coordenadas lÃ³gicas 2D
+   * do mundo, usando raycast no terreno/superfÃ­cies (com fallback no plano `y = 0`).
    */
   clientToWorld2d(clientX: number, clientY: number): Point | null {
     const ray = this.sceneMgr.clientPointToRay(clientX, clientY);
@@ -621,11 +651,7 @@ export class TokenRenderer3d {
 
     const facingGroup = new Container3D({ label: `token_facing_${token.id}` });
 
-    const topDownMat = new FlatMaterial({
-      baseColorTexture: medallionTex,
-      alphaMode: 'blend',
-      doubleSided: true,
-    });
+    const topDownMat = createTokenArtworkMaterial(medallionTex);
     const topDownMesh = new Mesh3D({
       geometry: this.planeGeo,
       material: topDownMat,
@@ -635,11 +661,7 @@ export class TokenRenderer3d {
     });
     topDownMesh.rotation.set(-Math.PI / 2, 0, 0);
 
-    const baseMat = new FlatMaterial({
-      baseColorTexture: baseTex,
-      alphaMode: 'blend',
-      doubleSided: true,
-    });
+    const baseMat = createTokenArtworkMaterial(baseTex);
     const baseMesh = new Mesh3D({
       geometry: this.planeGeo,
       material: baseMat,
@@ -651,11 +673,7 @@ export class TokenRenderer3d {
 
     facingGroup.addChild(baseMesh, topDownMesh);
 
-    const billboardMat = new FlatMaterial({
-      baseColorTexture: medallionTex,
-      alphaMode: 'blend',
-      doubleSided: true,
-    });
+    const billboardMat = createTokenArtworkMaterial(medallionTex);
     const billboardMesh = new Mesh3D({
       geometry: this.planeGeo,
       material: billboardMat,
@@ -772,6 +790,8 @@ export class TokenRenderer3d {
       sideMeters: TILE_SIZE_METERS,
     };
 
+    this.applyEntryVisionMask(entry);
+
     if (token.image !== null) {
       const sha = token.image;
       void this.getImage(sha).then((img) => {
@@ -843,7 +863,7 @@ export class TokenRenderer3d {
 
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); }, { signal });
 
-    // Roda do mouse com Ctrl/Cmd (devagar) ou Shift (rápido) gira tokens selecionados sem dar zoom.
+    // Roda do mouse com Ctrl/Cmd (devagar) ou Shift (rÃ¡pido) gira tokens selecionados sem dar zoom.
     canvas.addEventListener(
       'wheel',
       (e) => {
@@ -869,7 +889,7 @@ export class TokenRenderer3d {
 
     // O EventSystem do PixiJS v8 registra `pointerdown` no canvas e `pointermove` no `document`
     // em fase de captura durante `app.init()`, antes do TokenRenderer3d existir. Escutar em
-    // `window` na captura garante execução anterior ao PixiJS/OrbitCamera para que arrastar
+    // `window` na captura garante execuÃ§Ã£o anterior ao PixiJS/OrbitCamera para que arrastar
     // um token nunca mova o mapa junto.
     window.addEventListener(
       'pointerdown',
@@ -979,8 +999,8 @@ export class TokenRenderer3d {
         if (!this.drag) return;
         e.stopImmediatePropagation();
         e.stopPropagation();
-        // Apertar o direito com o esquerdo já apertado não gera `pointerdown` (Pointer Events):
-        // chega como `pointermove` com o botão em `buttons`. Cancela o arrasto.
+        // Apertar o direito com o esquerdo jÃ¡ apertado nÃ£o gera `pointerdown` (Pointer Events):
+        // chega como `pointermove` com o botÃ£o em `buttons`. Cancela o arrasto.
         if ((e.buttons & 2) !== 0) {
           this.cancelDrag();
           return;
@@ -1171,3 +1191,4 @@ export class TokenRenderer3d {
     );
   }
 }
+
