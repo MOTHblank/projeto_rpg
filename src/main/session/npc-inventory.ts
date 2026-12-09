@@ -56,7 +56,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const peer = action.peer;
     let other: Inventory;
     let peerPath: string;
-    let peerPrevious: Token['npcInventory'];
+    let peerPrevious: Token['npcInventory'] = undefined;
     if (peer.kind === 'character') {
       const character = ctx.ownCharacter(playerId, role, peer.characterId);
       if (character.form) throw violation('Personagem transformado');

@@ -15,7 +15,7 @@ export function searchMonsters(creatures: readonly Creature[], query: string, li
   if (q === '') return [];
   return creatures
     .map((c) => ({ c, name: normalize(c.name) }))
-    .filter(({ item, name }) => q.startsWith('id:') ? item.id === query.trim().slice(3) : name.includes(q))
+    .filter(({ name }) => name.includes(q))
     .sort((a, b) => Number(b.name.startsWith(q)) - Number(a.name.startsWith(q)) || a.c.name.localeCompare(b.c.name, 'en'))
     .slice(0, limit)
     .map(({ c }) => ({ id: c.id, name: c.name, size: c.size[0] ?? 'medium', cr: c.cr, xp: c.xp, ...(c.lairXp !== undefined ? { lairXp: c.lairXp } : {}) }));
@@ -29,7 +29,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
   if (q === '') return [];
   return compendium.items
     .map((item) => ({ item, name: normalize(item.name) }))
-    .filter(({ name }) => name.includes(q))
+    .filter(({ item, name }) => q.startsWith('id:') ? item.id === query.trim().slice(3) : name.includes(q))
     .sort((a, b) => Number(b.name.startsWith(q)) - Number(a.name.startsWith(q)) || a.item.name.localeCompare(b.item.name, 'en'))
     .slice(0, limit)
     .map(({ item }): ItemSummary => {
