@@ -39,9 +39,8 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     ctx.requireGm(role);
     const entry = inventory.items.find(e => e.instanceId === action.instanceId);
     if (!entry) throw violation('Item não encontrado na raiz');
-    changeNpcCharges(ctx, inventory, entry, action.amount, action.change);
-    // O estoque de NPC é privado: não publicar nomes/cargas de correções administrativas no chat.
-    return [patch(inventory)];
+    const notes = changeNpcCharges(ctx, inventory, entry, action.amount, action.change);
+    return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id, monsterName: token.name, actionName: 'Cargas de item', privateInventory: true, notes })];
   }
   if (action.kind === 'item.cast') {
     if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de conjurar');
