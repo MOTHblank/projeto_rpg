@@ -157,6 +157,10 @@ function useTokenFormMutation({ onError, pending, execute }: TokenFormProps) {
   return { blocked, run };
 }
 
+export function canEndTokenForm(form: CreatureForm | null, isGm: boolean): boolean {
+  return form !== null && (!form.locked || isGm);
+}
+
 /** The existing NPC form-end control, shared with the authorized Tidy sheet. */
 export function TokenForm(props: TokenFormProps) {
   const { token, isGm = true } = props;
@@ -166,9 +170,9 @@ export function TokenForm(props: TokenFormProps) {
   return (
     <p>
       <strong>Forma: {form.name}</strong> <span className="hint">{formDetails(form)}</span>{' '}
-      {form.locked && !isGm ? <span className="hint">· acaba com o fim da magia</span> :
+      {!canEndTokenForm(form, isGm) ? <span className="hint">· acaba com o fim da magia</span> :
         <button type="button" className="link" disabled={blocked}
-          onClick={() => { run({ kind: 'form.end', data: { target: { tokenId: token.id } } }); }}>
+          onClick={() => { if (canEndTokenForm(form, isGm)) run({ kind: 'form.end', data: { target: { tokenId: token.id } } }); }}>
           deixar a forma
         </button>}
     </p>
@@ -176,7 +180,7 @@ export function TokenForm(props: TokenFormProps) {
 }
 
 /** The same block-selection policy as the existing GM form selector. */
-export function tokenShiftBlockId(token: Token): string | null {
+export function tokenShiftBlockId(token: Pick<Token, 'characterId' | 'form' | 'monsterId'>): string | null {
   if (token.characterId !== null) return null;
   return token.form?.swap ? token.form.monsterId : token.form ? null : token.monsterId;
 }
