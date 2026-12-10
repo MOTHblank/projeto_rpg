@@ -13,7 +13,6 @@ export interface EffectSummaryChange {
 
 export interface EffectSummaryPill {
   label: string;
-  tooltip?: string;
 }
 
 const MODES: Record<string, { label: string; icon: string }> = {
@@ -68,7 +67,7 @@ export function adjustmentSummaryPills(adjustment: SessionAdjustment): EffectSum
   if (adjustment.until) pills.push({ label: 'Expiração por turno' });
   if (adjustment.oneAttack) pills.push({ label: 'Próximo ataque' });
   for (const effect of adjustment.effects) {
-    if (effect.type === 'condition') pills.push({ label: CONDITION_LABEL[effect.condition] });
+    if (effect.type === 'condition') pills.push({ label: 'Condição declarada: ' + CONDITION_LABEL[effect.condition] });
   }
   return pills.filter((pill, i) => pills.findIndex(other => other.label === pill.label) === i);
 }
