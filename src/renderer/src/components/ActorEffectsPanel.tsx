@@ -24,6 +24,9 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
   const [menu, setMenu] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (menu !== null && (!isUniqueEffect(groups, menu) || !menuRef.current)) setMenu(null);
+  }, [groups, menu, preferences]);
+  useEffect(() => {
     if (menu !== null) menuRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
   }, [menu]);
   useEffect(() => {
@@ -116,6 +119,10 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
           const unique = isUniqueEffect(groups, row.id);
           const open = unique && expanded.has(row.id);
           const menuOpen = unique && menu === row.id;
+          const closeMenu = () => {
+            menuRef.current?.parentElement?.querySelector<HTMLButtonElement>('[data-effect-menu-trigger]')?.focus();
+            setMenu(null);
+          };
           return <div key={row.id} className="tidy-table-row-container" data-effect-id={row.id} onContextMenu={event => { if (!unique) return; event.preventDefault(); setMenu(row.id); }}>
             <div className={'tidy-table-row tidy-table-row-v2' + (open ? ' expanded' : '')} data-tidy-table-row="" data-tidy-sheet-part="effect-table-row">
               <div className="highlight" />
@@ -134,13 +141,12 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
             {menuOpen && <div ref={menuRef} className="tidy-table-actions" role="group" aria-label={'Ações: ' + row.name} onKeyDown={event => {
               if (event.key === 'Escape') {
                 event.preventDefault();
-                event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[data-effect-menu-trigger]')?.focus();
-                setMenu(null);
+                closeMenu();
               }
             }}>
-              <button type="button" className="button" onClick={() => { toggleExpanded(row.id); setMenu(null); }}>{open ? 'Recolher detalhes' : 'Ver detalhes'}</button>
-              {favorites && toggleFavorite && <button type="button" className="button" onClick={() => favorite(row)}>{favorites.has(effectFavoriteId(row)) ? 'Remover dos favoritos' : 'Fixar nos favoritos'}</button>}
-              {canEdit && row.action && <button type="button" className="button" disabled={busy} onClick={() => { setMenu(null); void trigger(row); }}>{row.action.label}</button>}
+              <button type="button" className="button" onClick={() => { toggleExpanded(row.id); closeMenu(); }}>{open ? 'Recolher detalhes' : 'Ver detalhes'}</button>
+              {favorites && toggleFavorite && <button type="button" className="button" onClick={() => { favorite(row); closeMenu(); }}>{favorites.has(effectFavoriteId(row)) ? 'Remover dos favoritos' : 'Fixar nos favoritos'}</button>}
+              {canEdit && row.action && <button type="button" className="button" disabled={busy} onClick={() => { closeMenu(); void trigger(row); }}>{row.action.label}</button>}
             </div>}
             {open && <div className="editor-rendered-content" data-tidy-sheet-part="effect-summary">
               {row.durationLabel && <p>Duração: {row.durationLabel}</p>}
