@@ -53,11 +53,12 @@ export function MonsterActions({ monsterId, shiftId, ...props }: MonsterActionsP
 
 /** Shared targeting and execution UI for the GM panel and a single Tidy row.
  * Existing host intents still resolve effects, rolls and use expenditure. */
-export function MonsterActionControls({ tokenId, uses, targets, onError, actions, pending = false, execute, legendaryExhausted = false }: MonsterActionsProps & {
+export function MonsterActionControls({ tokenId, uses, targets, onError, actions, pending = false, execute, legendaryExhausted = false, requireExplicitTarget = false }: MonsterActionsProps & {
   actions: readonly MonsterAction[];
   pending?: boolean;
   execute?: ExecuteAction;
   legendaryExhausted?: boolean;
+  requireExplicitTarget?: boolean;
 }) {
   const [targetId, setTargetId] = useState('');
   const [saveTargets, setSaveTargets] = useState<string[]>([]);
@@ -87,7 +88,7 @@ export function MonsterActionControls({ tokenId, uses, targets, onError, actions
   // Os gabaritos das ações deste monstro (nota 0099): a salvaguarda vai em quem está dentro.
   const templateOf = (actionId: string) =>
     table.status === 'table' ? Object.values(table.view.state.templates).find((t) => t.source !== undefined && 'tokenId' in t.source && t.source.tokenId === tokenId && t.source.actionId === actionId) : undefined;
-  const target = targets.find((t) => t.id === targetId) ?? targets[0];
+  const target = targets.find((t) => t.id === targetId) ?? (requireExplicitTarget ? undefined : targets[0]);
   const act = (actionId: string, onTarget: boolean): void => {
     if (onTarget && !target) return;
     run(() => sendIntent({ kind: 'monster.act', data: { tokenId, actionId, ...(onTarget && target ? { targetTokenId: target.id } : {}) } }));
@@ -125,6 +126,7 @@ export function MonsterActionControls({ tokenId, uses, targets, onError, actions
                 setTargetId(e.target.value);
               }}
             >
+              {requireExplicitTarget && <option value="">Escolha um alvo</option>}
               {targets.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -169,7 +171,8 @@ export function MonsterActionControls({ tokenId, uses, targets, onError, actions
                   setTargetId(e.target.value);
                 }}
               >
-                {targets.map((t) => (
+                {requireExplicitTarget && <option value="">Escolha um alvo</option>}
+              {targets.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
                   </option>
