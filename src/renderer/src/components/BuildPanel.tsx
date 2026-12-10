@@ -776,18 +776,22 @@ export function BuildPanel({
   const [sourceKey, setSourceKey] = useState<string | null>(null);
   const inFlight = useRef(false);
   // Reuse the same editor and in-flight mutation guard for identity-row requests.
-  // Activity cleans up effects when the Features panel is hidden.
-  useEffect(() => {
-    if (!panelActive) setSourceKey(null);
-    return () => setSourceKey(null);
-  }, [panelActive]);
-  useEffect(() => {
-    if (!panelActive || !progressionRequest || !progressionScope) return;
+  // Adjust selection during render; acknowledge the external request after commit.
+  const [handledRequest, setHandledRequest] = useState<ProgressionRequest>();
+  if (panelActive && progressionRequest && progressionScope && handledRequest !== progressionRequest) {
+    setHandledRequest(progressionRequest);
     const requested = view.progressionSources?.find(entry =>
       entry.kind === progressionRequest.kind && entry.id === progressionRequest.id);
-    if (requested) setSourceKey(JSON.stringify([requested.kind, requested.id]));
-    onProgressionRequestHandled?.(progressionRequest);
-  }, [panelActive, progressionRequest, progressionScope, view.progressionSources, onProgressionRequestHandled]);
+    setSourceKey(requested ? JSON.stringify([requested.kind, requested.id]) : null);
+  }
+  if (!panelActive && sourceKey !== null) setSourceKey(null);
+  useEffect(() => {
+    if (panelActive && progressionRequest && handledRequest === progressionRequest) {
+      onProgressionRequestHandled?.(progressionRequest);
+    }
+  }, [panelActive, progressionRequest, handledRequest, onProgressionRequestHandled]);
+  // React Activity cleans up effects when the Features panel is hidden.
+  useEffect(() => () => setSourceKey(null), []);
   const source = view.progressionSources?.find(entry => JSON.stringify([entry.kind, entry.id]) === sourceKey);
   const apply = (steps: Steps): void => {
     if (inFlight.current) return;
