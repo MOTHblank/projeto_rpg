@@ -374,7 +374,7 @@ export function TidyNpcSheetHost({
       {...defenses}
       {...{ combatActions, resolvedBlockKey: resolved?.key, formLabel: resolved?.formLabel,
         blockStatus: defenses.effectiveDefensesStatus }}
-      {...(resolved ? { block: resolved.block } : token.form || token.shift ? { block: null } : {})}
+      {...(resolved ? { block: resolved.block } : (control && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
       token={toTidyNpcToken(token)}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? <NpcInventoryPanel key={token.id} token={token} view={view} /> : null }}
       isGm={view.info.role === 'gm'}
