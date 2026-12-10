@@ -790,8 +790,8 @@ export function BuildPanel({
       onProgressionRequestHandled?.(progressionRequest);
     }
   }, [panelActive, progressionRequest, handledRequest, onProgressionRequestHandled]);
-  // React Activity cleans up effects when the Features panel is hidden.
-  useEffect(() => () => setSourceKey(null), []);
+  // Hidden panels never render the progression portal. Reset its selection
+  // during the inactive render rather than during StrictMode effect cleanup.
   const source = view.progressionSources?.find(entry => JSON.stringify([entry.kind, entry.id]) === sourceKey);
   const apply = (steps: Steps): void => {
     if (inFlight.current) return;
