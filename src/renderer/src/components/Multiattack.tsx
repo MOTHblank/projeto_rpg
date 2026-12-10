@@ -172,12 +172,13 @@ export function MultiattackForm({ token, block, action, data, description, targe
 export function Multiattack({ token, targets, onError }: { token: Token; targets: readonly TargetOption[]; onError: (m: string | null) => void }) {
   // Numa forma (nota 0124), o Multiattack da forma.
   const monsterId = token.form?.monsterId ?? token.monsterId;
-  const [block, setBlock] = useState<MonsterBlockView | null>(null);
+  const [loaded, setLoaded] = useState<{ monsterId: string; block: MonsterBlockView | null } | null>(null);
+  const block = loaded?.monsterId === monsterId ? loaded.block : null;
   useEffect(() => {
     let alive = true;
     if (monsterId !== null) {
       void window.vtt.monsterBlock(monsterId).then((r) => {
-        if (alive && r.ok) setBlock(r.value);
+        if (alive && r.ok) setLoaded({ monsterId, block: r.value });
       });
     }
     return () => {
@@ -187,8 +188,7 @@ export function Multiattack({ token, targets, onError }: { token: Token; targets
   if (!block) return null;
   return (
     <>
-      {shiftedVariant(block.creature, token.shift?.formId).actions.map((a) =>
-        a.kind === 'text' && a.multiattack !== undefined ? (
+      {multiattackRows(shiftedVariant(block.creature, token.shift?.formId).actions).map((a) =>
           a.activation === 'legendary' ? (
             <details key={a.id}>
               <summary>Ação lendária: {a.name}</summary>
@@ -196,8 +196,7 @@ export function Multiattack({ token, targets, onError }: { token: Token; targets
             </details>
           ) : (
             <MultiattackForm key={a.id} token={token} block={block} action={a} data={a.multiattack} description={a.description} targets={targets} onError={onError} />
-          )
-        ) : null,
+          ),
       )}
     </>
   );
