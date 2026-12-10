@@ -79,7 +79,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId }: { cha
   // Magia de duas fontes com atributos diferentes: quem conjura escolhe (sem escolha, o Host usa a de maior CD).
   const casters = (castable.find((c) => c.spellId === spellId)?.casters ?? []).filter(c => way?.using === 'ritual' || !c.ritualOnly);
   const caster = casters.find((c) => c.ability === ability);
-  const mode = way && typeof way.using === 'object' ? 'slots' : way?.using;
+  const mode = way === undefined ? undefined : typeof way.using === 'object' ? 'slots' : way.using;
   const classOptions = spellClassOptions(sheet.spellcasting,spellId).filter(option=>mode!==undefined && option.modes.includes(mode));
   const chosenClass = mode === undefined ? undefined : classSourceForCast(sheet.spellcasting,spellId,mode,classId || character.spellClassSources?.[spellId]);
   // Overchannel (nota 0110): com espaço de 1º até o máximo; do segundo uso, o dano em quem conjura.
