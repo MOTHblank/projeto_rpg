@@ -18,10 +18,8 @@ export function mutateBankedInspiration(ctx: SessionContext, playerId: string, r
   if(config.gmOnly) ctx.requireGm(role);
   const character = ctx.ownCharacter(playerId,role,intent.data.characterId);
   if(intent.kind === 'banked_inspiration.source') {
-    const sources = {...config.sources};
-    if(intent.data.resourceId === null) {
-      delete sources[character.id];
-    } else {
+    const sources = Object.fromEntries(Object.entries(config.sources).filter(([id]) => id !== character.id));
+    if(intent.data.resourceId !== null) {
       const resourceId = intent.data.resourceId;
       const sheet = ctx.deps.characterSheet(character);
       if(!sheet?.resources.some(resource => resource.id === resourceId && resource.max > 0)) throw violation('Fonte de inspiração sem recurso disponível na ficha');
