@@ -240,7 +240,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     // mutation or chat entry is available to this preview context.
     const unavailable = (): never => { throw new Error('Operação indisponível em prévia'); };
     const ctx = new SessionContext({
-      rng: unavailable, now: unavailable, newId: unavailable,
+      rng: { roll: unavailable }, now: unavailable, newId: unavailable,
       monsterExists: id => !!creatureOf(id), assetExists: () => false,
       pruneSteps: unavailable, itemProblems: unavailable,
       characterSheet: character => characterSheet(character, compendium).sheet ?? undefined,
