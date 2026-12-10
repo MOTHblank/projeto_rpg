@@ -29,7 +29,8 @@ describe('actor effect interaction preferences', () => {
   it('respects explicit columns before responsive hiding', () => {
     expect(visibleEffectColumns(480, 16, 4, ['source']).map(c => c.key)).toEqual(['source']);
     expect(visibleEffectColumns(480, 16, 4, [])).toEqual([]);
-    expect(visibleEffectColumns(320, 16, 4, ['source'])).toEqual(['source']);
+    expect(visibleEffectColumns(320, 16, 4, ['source'])).toEqual([]);
+    expect(visibleEffectColumns(352, 16, 4, ['source']).map(c => c.key)).toEqual(['source']);
   });
   it('isolates actor scopes and rejects ambiguous row actions', () => {
     expect(effectPreferenceKey('a', 'b', 'character', 'c')).not.toBe(effectPreferenceKey('a', 'b', 'token', 'c'));
