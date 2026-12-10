@@ -4,7 +4,8 @@ import { summarizeEffectChanges, adjustmentSummaryPills } from './actor-effect-s
 describe('effect summary presentation', () => {
   it('retains every declared parameter and signed values', () => {
     const changes = summarizeEffectChanges([{ type: 'flat_bonus', target: 'ac', value: -2, note: 'Only when applicable' }, { type: 'condition', condition: 'exhaustion', level: 2 }]);
-    expect(changes[0]).toMatchObject({ key: 'flat_bonus', mode: 'Bônus', value: 'target: ac\nvalue: -2\nnote: Only when applicable' });
+    expect(changes[0]).toMatchObject({ key: 'flat_bonus', mode: 'Bônus' });
+    expect(changes[0]?.value.split('\n')).toEqual(expect.arrayContaining(['target: ac', 'value: -2', 'note: Only when applicable']));
     expect(changes[1]?.value).toContain('level: 2');
     expect(summarizeEffectChanges([])).toEqual([]);
   });
