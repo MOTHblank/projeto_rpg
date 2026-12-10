@@ -1,0 +1,32 @@
+name: Verify banked inspiration and update Tidy lock (temporary probe)
+on:
+  push:
+    branches: [chore/tidy-banked-lock-probe]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Generate dependency lock
+        run: |
+          pnpm update tidy5e-sheet --lockfile-only --ignore-scripts
+          git diff --exit-code -- package.json
+          grep -F 'd785b8770ae783e4cb6f87d8b60a25d4880459a3' pnpm-lock.yaml
+          git diff -- pnpm-lock.yaml
+      - name: Verify frozen install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run focused host tests
+        run: pnpm exec vitest run src/main/session/inspiration.test.ts src/main/db/db.test.ts
+      - name: Verify renderer typecheck
+        run: pnpm exec tsc -p tsconfig.web.json --noEmit
