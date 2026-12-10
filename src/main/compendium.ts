@@ -220,9 +220,15 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
   const { defenses } = result;
   // Do not present a fallback catalog block as a known active form.
   const shape = token.form ? resolveCreature(compendium.creatures, compendium.spells, token.form.monsterId) : undefined;
-  const shift = token.shift ? shapeShiftOf(creature)?.shift.forms.find(form => form.id === token.shift?.formId) : undefined;
+  const variantBase = token.form ? (token.form.swap ? shape : undefined)
+    : token.monsterId !== null ? resolveCreature(compendium.creatures, compendium.spells, token.monsterId) : undefined;
+  const shiftDefinition = variantBase ? shapeShiftOf(variantBase)?.shift : undefined;
+  const shift = token.shift && shiftDefinition
+    ? [shiftDefinition.trueForm, ...shiftDefinition.forms].find(form => form.id === token.shift?.formId) : undefined;
   const formLabel = [token.form?.name, shift?.name].filter(Boolean).join(' · ');
-  const resolved = token.form && !shape ? undefined : {
+  const missingForm = !!token.form && !shape;
+  const missingShift = !!token.shift && !!variantBase && !shift;
+  const resolved = missingForm || missingShift ? undefined : {
     key: npcBlockKey(token),
     block: presentMonsterBlock({ ...creature, size: [token.size] }, compendium.spells),
     actions: presentMonsterActions(compendium.creatures, creature),
