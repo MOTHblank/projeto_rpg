@@ -8,3 +8,5 @@ First increment of generalized spell reaction dispatch, using existing Host reso
 - The Host validates the spell capability, the event and the shared reaction budget. Existing class/monster reactions remain separate. Chat offers are advisory; the Host is authoritative.
 
 Remaining P7.7: normalized damage/attack/save events with authoritative source attribution, reaction windows and expiration, before-damage resistance, after-damage retaliation, one-shot attack riders, fall interception, reroll and temporary advantage. Imported 2014 Counterspell, Absorb Elements, Hellish Rebuke event dispatch, Silvery Barbs and Feather Fall require more support. No arbitrary script execution or name-based dispatch.
+
+Manually adjudicated reaction spells also use the shared character reaction budget in combat, including free-use casts. Dead or incapacitated casters are rejected. Outside combat, reaction expenditure remains adjudicated. Manual spell effects are still not bound to a verified triggering event.

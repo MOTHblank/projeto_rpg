@@ -52,7 +52,7 @@ export function useSlotCasters(state: SessionState, viewer: Viewer, kind: SpellR
         return sheet.spellcasting.castable.flatMap((castable): SlotCaster[] => {
           const definition = result.value.spellDetails?.[castable.spellId]?.definition;
           const profile = definition && spellReactionProfile(definition);
-          if (!castable.slots || !profile || profile.kind !== kind) return [];
+          if (!castable.slots || !definition || !profile || profile.kind !== kind) return [];
           const slots = [
             ...pools.levels.filter((p) => p.level >= castable.level && p.available > 0).map((p) => ({ slot: { level: p.level }, label: `${p.level}º` })),
             ...(pools.pact && pools.pact.level >= castable.level && pools.pact.available > 0 ? [{ slot: 'pact' as const, label: `Pacto (${pools.pact.level}º)` }] : []),
