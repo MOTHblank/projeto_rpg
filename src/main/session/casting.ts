@@ -10,7 +10,6 @@ import {
   checkMetamagic,
   checkActionCasts,
   checkOverchannel,
-  COUNTERSPELL_ID,
   creatureD20,
   DAMAGE_NAME,
   type DamageType,
@@ -36,7 +35,7 @@ import {
   transmuteParts,
 } from 'rules-engine';
 import { alreadyChanged, recheckAttack } from './roll-reactions';
-import type { Ability, Shape, Summon } from 'rules-engine/schemas';
+import { spellReactionProfile, type Ability, type Shape, type Spell, type Summon } from 'rules-engine/schemas';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionAdjustment, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, makeAttack, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
@@ -95,7 +94,9 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     : data.ability !== undefined ? eligibleCasters.find((c) => c.ability === data.ability) : eligibleCasters[0];
   if (!caster) throw violation(`${character.name} não conjura ${spell.name} com esse atributo`);
   // Counterspell (nota 0138): confere a magia que vai ser anulada e a Reação antes de gastar o espaço.
-  const counter = data.counter ? characterCounter(ctx, character, spell.id, data.counter.entryId) : undefined;
+  const profile = spellReactionProfile(spell);
+  if (spell.reaction && profile?.kind === 'counterspell' && !data.counter) throw violation('Escolha a magia a interromper');
+  const counter = data.counter ? characterCounter(ctx, character, spell, data.counter.entryId) : undefined;
   // Reação a uma entrada (Shield; nota 0141): confere antes de gastar o espaço.
   if (data.trigger && data.counter) throw violation('Uma reação por conjuração');
   if (data.effects && (data.trigger || data.counter)) throw violation('Uma conjuração de reação não resolve partes adicionais');
@@ -267,6 +268,7 @@ function spellTrigger(
   spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>,
   entryId: string,
 ): { part: number; token: Token; notes: string[]; reaction: PatchOp[]; resolve: (playerId: string) => PatchOp[] } {
+  if (spellReactionProfile(spell)?.kind !== 'shield') throw violation(`${spell.name} não é uma reação a uma rolagem`);
   const index = spell.resolution.findIndex((p) => p.kind === 'buff' && p.reaction !== undefined);
   const part = spell.resolution[index];
   if (part?.kind !== 'buff' || !part.reaction) throw violation(`${spell.name} não é uma reação a uma rolagem`);
@@ -284,6 +286,7 @@ function spellTrigger(
   if (source?.kind === 'attack_roll') {
     if (source.targetTokenId !== token.id) throw violation(`${spell.name}: só quando ${character.name} é atingido`);
     if (!source.hit) throw violation('Só depois de um acerto');
+    if (source.damage?.proposalId !== undefined && !ctx.current.proposals[source.damage.proposalId]) throw violation('O dano deste ataque já foi resolvido');
     if (alreadyChanged(ctx, source.id, 'roll', undefined) || ctx.current.chat.some((e) => e.kind === 'spell_reaction' && e.entryOf === source.id)) throw violation('Esta rolagem já foi mudada');
     return {
       part: index,
@@ -318,8 +321,8 @@ function spellTrigger(
  * O Counterspell de um personagem (nota 0138): só a magia Counterspell, com a
  * Reação livre no combate, contra uma magia que ainda não teve efeito.
  */
-function characterCounter(ctx: SessionContext, character: SessionCharacter, spellId: string, entryId: string): { target: ReturnType<typeof counterTarget>; notes: string[]; reaction: PatchOp[] } {
-  if (spellId !== COUNTERSPELL_ID) throw violation('Só o Counterspell anula uma magia');
+function characterCounter(ctx: SessionContext, character: SessionCharacter, spell: Spell, entryId: string): { target: ReturnType<typeof counterTarget>; notes: string[]; reaction: PatchOp[] } {
+  if (spellReactionProfile(spell)?.kind !== 'counterspell') throw violation('Só o Counterspell anula uma magia');
   const combat = ctx.current.combat;
   const tokens = Object.values(ctx.current.tokens).filter((t) => t.characterId === character.id);
   const token = tokens.find((t) => t.mapId === ctx.current.activeMapId) ?? tokens[0];
